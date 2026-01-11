@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Found Items - Lost & Found</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseClient.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-color: #1f2937;
+        }
+        
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: var(--text-color);
+        }
+
+        /* --- NAVBAR STYLES --- */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #355e3b; 
+            padding: 15px 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-brand {
+            font-size: 22px;
+            font-weight: 700;
+            color: #ffffff;
+            flex-shrink: 0; /* Prevents logo from squishing */
+        }
+
+        .nav-menu {
+            list-style: none;
+            display: flex;
+            gap: 20px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .nav-menu li a {
+            text-decoration: none;
+            color: #ffffff;
+            font-weight: 500;
+            transition: color 0.3s;
+            white-space: nowrap;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .hamburger span {
+            width: 25px;
+            height: 3px;
+            background: #ffffff; /* Hamburger lines are white */
+            border-radius: 2px;
+        }
+
+        /* --- MOBILE NAVIGATION FIX --- */
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
+            .nav-menu {
+                position: absolute;
+                top: 100%; /* Sits right under the navbar */
+                left: 0;
+                background: #355e3b; 
+                width: 100%; /* Full width box */
+                padding: 0;
+                display: none;
+                flex-direction: column;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            }
+
+            .nav-menu.active {
+                display: flex;
+            }
+
+            .nav-menu li {
+                width: 100%;
+                text-align: center;
+                border-bottom: 1px solid rgba(255,255,255,0.1); /* Subtle divider */
+            }
+
+            .nav-menu li a {
+                display: block;
+                padding: 15px 0;
+                color: #ffffff;
+            }
+        }
+
+        /* --- REST OF YOUR STYLES --- */
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin-bottom: 40px; }
+        h1 { color: var(--primary-color); }
+        .search-container { max-width: 600px; margin: 0 auto; position: relative; }
+        #searchInput { width: 100%; padding: 15px 20px; font-size: 16px; border: 2px solid #ddd; border-radius: 30px; outline: none; box-sizing: border-box; }
+        .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 25px; padding: 20px 0; }
+        .item-card { background: var(--card-bg); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; }
+        .item-image { width: 100%; height: 200px; object-fit: contain; background: #f8fafc; }
+        .card-content { padding: 15px; flex-grow: 1; }
+        .item-title { font-size: 18px; font-weight: bold; margin: 0 0 10px 0; }
+        .item-badge { display: inline-block; background-color: #e0e7ff; color: #3730a3; font-size: 12px; padding: 4px 8px; border-radius: 4px; margin-bottom: 10px; font-weight: 600; }
+        .item-meta { font-size: 13px; color: #888; border-top: 1px solid #eee; padding-top: 10px; display: flex; justify-content: space-between; }
+        .belongs-btn { margin-top: 15px; width: 100%; padding: 12px; background-color: #22c55e; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav class="navbar">
+            <div class="nav-brand">SHS</div>
+            
+            <div class="hamburger" id="hamburger">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="foundreport.html">Report Found Item</a></li>
+                <li><a href="contact.html">Contact</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="header">
+            <h1>Lost & Found Items Gallery</h1>
+            <p>Search below to see if your lost item has been reported found.</p>
+            <div class="search-container">
+                <input type="text" id="searchInput" placeholder="Search for keys, wallet, phone...">
+            </div>
+        </div>
+
+        <div class="items-grid" id="itemsGrid">
+            <p id="no-results" style="text-align: center; width: 100%; display: none;">No items found matching your search.</p>
+        </div>
+    </div>
+
+    <script>
+        // Navbar logic
+        const hamburger = document.getElementById('hamburger');
+        const navMenu = document.getElementById('navMenu');
+
+        hamburger.addEventListener('click', () => {
+            navMenu.classList.toggle('active');
+        });
+        
+        // Data loading logic (rest of your Supabase script)
+        document.addEventListener('DOMContentLoaded', async () => {
+            const itemsGrid = document.getElementById('itemsGrid');
+            const searchInput = document.getElementById('searchInput');
+            
+            const { data: items, error } = await supabase
+                .from('found_items')
+                .select('*')
+                .eq('status', 'approved')
+                .order('date_found', { ascending: false });
+
+            if (error) {
+                itemsGrid.innerHTML = "<p style='text-align:center; color:red;'>Error loading items.</p>";
+                return;
+            }
+
+            function renderItems(itemsToRender) {
+                itemsGrid.innerHTML = '';
+                if (itemsToRender.length === 0) {
+                    itemsGrid.innerHTML = '<p style="text-align:center; width:100%;">No items found.</p>';
+                    return;
+                }
+                
+                itemsToRender.forEach(item => {
+                    const displayImage = item.image_url ? item.image_url : 'https://via.placeholder.com/200?text=No+Image';
+                    const cardHTML = `
+                        <div class="item-card">
+                            <img src="${displayImage}" class="item-image" alt="${item.title}">
+                            <div class="card-content">
+                                <span class="item-badge">${item.category}</span>
+                                <h3 class="item-title">${item.title}</h3>
+                                
+                                <div style="background: #f8fafc; padding: 5px 10px; border-radius: 4px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #e2e8f0;">
+                                    <span style="font-size: 11px; color: #64748b; font-weight: bold;">ITEM ID: ${item.id}</span>
+                                    <button onclick="navigator.clipboard.writeText('${item.id}'); alert('ID Copied!');" 
+                                            style="background: none; border: none; color: #355e3b; cursor: pointer; font-size: 11px; text-decoration: underline; padding: 0;">
+                                        Copy ID
+                                    </button>
+                                </div>
+
+                                <div class="item-meta">
+                                    <span>📍 ${item.location_found}</span>
+                                    <span>📅 ${item.date_found}</span>
+                                </div>
+                                <button onclick="window.location.href='lostreport.html?found_id=${item.id}'" class="belongs-btn">
+                                    This belongs to me
+                                </button>
+                            </div>
+                        </div>`;
+                    itemsGrid.insertAdjacentHTML('beforeend', cardHTML);
+                });
+            }
+
+            renderItems(items);
+            searchInput.addEventListener('keyup', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = items.filter(item => 
+                    item.title.toLowerCase().includes(term) || 
+                    (item.description && item.description.toLowerCase().includes(term))
+                );
+                renderItems(filtered);
+            });
+        });
+    </script>
+</body>
+</html>
